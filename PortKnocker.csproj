@@ -11,6 +11,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>PortKnocker</AssemblyName>
     <RootNamespace>PortKnocker</RootNamespace>
+    <Version>1.1.0</Version>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
 
     <!-- App/EXE icon -->
