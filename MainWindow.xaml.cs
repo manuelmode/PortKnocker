@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
+using System.Windows.Media;
 
 namespace PortKnocker
 {
@@ -21,6 +22,7 @@ namespace PortKnocker
         public MainWindow()
         {
             InitializeComponent();
+            FitToWorkArea();
 
             // Default watch ports & autorun monitor
             TxtWatchPorts.Text = "58291,8291";
@@ -55,6 +57,95 @@ namespace PortKnocker
             catch { /* ignore if not supported */ }
         }
 
+        // ----------------- Window size & responsive layout -----------------
+
+        // Shrink the default size (and minimum size) so the window always fits the screen it opens on.
+        private void FitToWorkArea()
+        {
+            var work = GetWorkAreaUnderCursor();
+            if (work is not Rect area || area.Width <= 0 || area.Height <= 0) return;
+
+            MinWidth = Math.Min(MinWidth, area.Width);
+            MinHeight = Math.Min(MinHeight, area.Height);
+            Width = Math.Max(MinWidth, Math.Min(Width, area.Width * 0.92));
+            Height = Math.Max(MinHeight, Math.Min(Height, area.Height * 0.92));
+        }
+
+        // Work area (screen minus taskbar) of the monitor under the mouse, in WPF units.
+        // That is the monitor WindowStartupLocation="CenterScreen" opens the window on.
+        // (SystemParameters.WorkArea only describes the primary monitor, which is the wrong
+        //  one when e.g. a laptop screen sits next to a larger primary display.)
+        private static Rect? GetWorkAreaUnderCursor()
+        {
+            try
+            {
+                if (!GetCursorPos(out var pt)) return null;
+                var monitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+                var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+                if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info)) return null;
+
+                double scale = 1.0;
+                if (GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, out var dpiX, out _) == 0 && dpiX > 0)
+                    scale = dpiX / 96.0;
+
+                var r = info.rcWork;
+                return new Rect(r.Left / scale, r.Top / scale, (r.Right - r.Left) / scale, (r.Bottom - r.Top) / scale);
+            }
+            catch
+            {
+                return null; // keep the XAML default size
+            }
+        }
+
+        private const uint MONITOR_DEFAULTTONEAREST = 2;
+        private const int MDT_EFFECTIVE_DPI = 0;
+        [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
+        [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
+        [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT pt);
+        [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
+        [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO info);
+        [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr hMonitor, int dpiType, out uint dpiX, out uint dpiY);
+
+        // Below this content width the two cards stack vertically instead of sitting side by side.
+        private const double SideBySideMinWidth = 840;
+        // A Destination card at least this wide shows all 4 knock steps in a single row.
+        private const double StepsInOneRowMinWidth = 780;
+        private bool? _sideBySide;
+
+        private void ContentScroll_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            double width = e.NewSize.Width;
+            bool sideBySide = width >= SideBySideMinWidth;
+            if (_sideBySide != sideBySide)
+            {
+                _sideBySide = sideBySide;
+                Grid.SetColumnSpan(KnockCard, sideBySide ? 1 : 3);
+                Grid.SetRow(AutoKnockCard, sideBySide ? 0 : 1);
+                Grid.SetColumn(AutoKnockCard, sideBySide ? 2 : 0);
+                Grid.SetColumnSpan(AutoKnockCard, sideBySide ? 1 : 3);
+                AutoKnockCard.Margin = sideBySide ? new Thickness(0) : new Thickness(0, 12, 0, 0);
+            }
+
+            double knockCardWidth = sideBySide ? (width - 12) / 2 : width;
+            int stepColumns = knockCardWidth >= StepsInOneRowMinWidth ? 4 : 2;
+            if (StepsGrid.Columns != stepColumns) StepsGrid.Columns = stepColumns;
+        }
+
+        private void UpdateMonitorStatus()
+        {
+            bool on = _monitor.Enabled;
+            BtnToggleMonitor.Content = on ? "Disable" : "Enable";
+            MonitorStatusText.Text = on ? "On" : "Off";
+            MonitorStatusText.Foreground = (Brush)FindResource(on ? "SuccessBrush" : "TextSecondaryBrush");
+            MonitorDot.Fill = (Brush)FindResource(on ? "SuccessBrush" : "TextTertiaryBrush");
+            MonitorBadge.Background = (Brush)FindResource(on ? "SuccessSubtleBrush" : "NeutralSubtleBrush");
+            MonitorBadge.ToolTip = on
+                ? "Watching ports: " + string.Join(", ", _monitor.WatchPorts)
+                : "Auto-knock monitor is off";
+        }
+
         // ----------------- State & Binding -----------------
         private void LoadStateAndBind()
         {
@@ -74,16 +165,28 @@ namespace PortKnocker
             RebuildMappingsList();
         }
 
+        // One row in the rules list (same order as _state.Mappings).
+        public sealed record MappingRow(string Name, string Details);
+
         private void RebuildMappingsList()
         {
-            var items = _state.Mappings.Select(m =>
-            {
-                var ports = (m.Ports == null || m.Ports.Count == 0) ? "any" : string.Join(",", m.Ports);
-                return $"{m.Name}  |  {m.Type}  |  {m.Pattern}  |  ports: {ports}  |  profile: {m.ProfileName}";
-            }).ToList();
+            var items = _state.Mappings.Select(m => new MappingRow(m.Name, DescribeMapping(m))).ToList();
 
             MappingsList.ItemsSource = null;
             MappingsList.ItemsSource = items;
+        }
+
+        private static string DescribeMapping(AutoKnockMapping m)
+        {
+            var match = m.Type switch
+            {
+                MappingType.ExactIp => $"IP {m.Pattern}",
+                MappingType.Cidr => $"CIDR {m.Pattern}",
+                _ => "Any IP"
+            };
+            var ports = (m.Ports == null || m.Ports.Count == 0) ? "any port"
+                : (m.Ports.Count == 1 ? "port " : "ports ") + string.Join(", ", m.Ports);
+            return $"{match}  ·  {ports}  →  {m.ProfileName}";
         }
 
         // ----------------- UI helpers -----------------
@@ -273,7 +376,7 @@ namespace PortKnocker
             if (_monitor.Enabled)
             {
                 _monitor.Stop();
-                BtnToggleMonitor.Content = "Enable";
+                UpdateMonitorStatus();
                 AppendLog("Auto-knock monitor disabled.");
                 return;
             }
@@ -316,7 +419,7 @@ namespace PortKnocker
             _monitor.WatchPorts.Clear();
             _monitor.WatchPorts.AddRange(ports);
             _monitor.Start();
-            BtnToggleMonitor.Content = "Disable";
+            UpdateMonitorStatus();
             AppendLog($"Auto-knock monitor enabled for ports: {string.Join(", ", ports)}");
         }
 
@@ -428,7 +531,8 @@ namespace PortKnocker
                 return;
             }
 
-            var typeStr = (MapType.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "AnyIp";
+            // Items show friendly text; the Tag holds the MappingType name.
+            var typeStr = (MapType.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "AnyIp";
             if (!Enum.TryParse<MappingType>(typeStr, out var type)) type = MappingType.AnyIp;
 
             var pattern = MapPattern.Text.Trim();
@@ -506,7 +610,7 @@ namespace PortKnocker
 
             foreach (ComboBoxItem item in MapType.Items)
             {
-                if (string.Equals(item.Content?.ToString(), m.Type.ToString(), StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(item.Tag?.ToString(), m.Type.ToString(), StringComparison.OrdinalIgnoreCase))
                 {
                     MapType.SelectedItem = item;
                     break;
