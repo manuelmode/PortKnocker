@@ -24,10 +24,8 @@ namespace PortKnocker
             InitializeComponent();
             FitToWorkArea();
 
-            // Default watch ports & autorun monitor
-            TxtWatchPorts.Text = "58291,8291";
-
             LoadStateAndBind();
+            TxtWatchPorts.Text = _state.WatchPorts; // saved watch ports (defaults to 58291,8291)
             ProfilesList.SelectionChanged += ProfilesList_SelectionChanged;
             _monitor.NewOutboundConnection += Monitor_NewOutboundConnection;
 
@@ -381,6 +379,27 @@ namespace PortKnocker
                 return;
             }
 
+            SaveWatchPorts();
+            EnableMonitorFromTextbox();
+        }
+
+        // Remember the "Watch ports" text in profiles.json.
+        private void SaveWatchPorts()
+        {
+            var text = TxtWatchPorts.Text.Trim();
+            if (text == _state.WatchPorts) return;
+            _state.WatchPorts = text;
+            SaveState();
+            AppendLog($"Watch ports saved: {text}");
+        }
+
+        // Save the watch ports and, if the monitor is running, restart it so the
+        // current watch ports and rule ports take effect immediately.
+        private void ApplyWatchPorts()
+        {
+            SaveWatchPorts();
+            if (!_monitor.Enabled) return;
+            _monitor.Stop();
             EnableMonitorFromTextbox();
         }
 
@@ -524,6 +543,8 @@ namespace PortKnocker
 
         private void BtnMapAddUpdate_Click(object sender, RoutedEventArgs e)
         {
+            SaveWatchPorts(); // remember the watch ports even if the rule below is incomplete
+
             var name = MapName.Text.Trim();
             if (string.IsNullOrEmpty(name))
             {
@@ -581,6 +602,7 @@ namespace PortKnocker
             SaveState();
             AppendLog($"Mapping \"{name}\" saved.");
             RebuildMappingsList();
+            ApplyWatchPorts();
         }
 
         private void BtnMapDelete_Click(object sender, RoutedEventArgs e)
@@ -596,6 +618,7 @@ namespace PortKnocker
             MapName.Text = ""; MapPattern.Text = ""; MapPorts.Text = "";
             AppendLog($"Mapping \"{name}\" deleted.");
             RebuildMappingsList();
+            ApplyWatchPorts();
         }
 
         private void MappingsList_SelectionChanged(object sender, SelectionChangedEventArgs e)

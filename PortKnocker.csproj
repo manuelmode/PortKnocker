@@ -11,8 +11,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>PortKnocker</AssemblyName>
     <RootNamespace>PortKnocker</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+
+    <!-- The macOS app lives in mac/ and is a separate project -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);mac/**</DefaultItemExcludes>
 
     <!-- App/EXE icon -->
     <ApplicationIcon>icon.ico</ApplicationIcon>

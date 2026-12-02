@@ -49,5 +49,7 @@ namespace PortKnocker
         public int Version { get; set; } = 1;
         public List<KnockProfile> Profiles { get; set; } = new();
         public List<AutoKnockMapping> Mappings { get; set; } = new();
+        public string WatchPorts { get; set; } = "58291,8291"; // Auto-knock "Watch ports" (CSV); default for older files
+
     }
 }
