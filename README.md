@@ -3,6 +3,33 @@
 With a single click, it sends a custom knock sequence to your router temporarily opening services like **Winbox** or **SSH** for secure access.  
 No VPNs, no always open ports, just stealthy, ondemand connectivity.
 
+## Download
+
+PortKnocker runs on **Windows** and **macOS** (Apple Silicon M-chip and Intel Macs). Get the latest version from the [Releases page](https://github.com/manuelmode/PortKnocker/releases/latest):
+
+| Your computer | Download |
+|---|---|
+| Windows 10 / 11 (64-bit) | `PortKnocker.v<version>.zip` |
+| Mac with Apple Silicon (M1, M2, M3, M4 and later) | `PortKnocker-<version>-macOS-AppleSilicon.zip` |
+| Mac with an Intel processor | `PortKnocker-<version>-macOS-Intel.zip` |
+
+Not sure which Mac you have? Open  → **About This Mac**. "Chip: Apple M…" means Apple Silicon; "Processor: Intel" means Intel.
+
+No .NET install is needed on either system.
+
+### Windows
+Unzip and run `PortKnocker.exe`. Your destinations are saved in `profiles.json` next to the exe.
+
+### macOS
+1. Unzip and drag **PortKnocker.app** into **Applications**.
+2. The app isn't signed with an Apple Developer ID, so macOS blocks it the first time. Open **Terminal** and run once:
+   ```sh
+   xattr -cr /Applications/PortKnocker.app
+   ```
+3. Open PortKnocker from Applications or Launchpad.
+
+Your destinations are saved in `~/Library/Application Support/PortKnocker/profiles.json`. It uses the same format as the Windows version, so you can copy `profiles.json` between Windows and Mac. More details in [mac/README.md](mac/README.md).
+
 ## Key Features
 
 ### 1. Flexible Knock Sequences
@@ -131,5 +158,15 @@ You’ll see PortKnocker.exe there. Zip the publish folder and share it:
   
 Notes
 • The app reads/writes profiles.json next to the EXE, so keep it in the same folder.
+
+## macOS (Apple Silicon and Intel)
+
+The macOS app is a separate project in the [mac/](mac/) folder, built with [Avalonia UI](https://avaloniaui.net/). It can be built from Windows, macOS or Linux with the .NET 8 SDK:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File mac\build-mac.ps1
+```
+
+This writes `PortKnocker-<version>-macOS-AppleSilicon.zip` and `PortKnocker-<version>-macOS-Intel.zip` to `mac/dist/`. See [mac/README.md](mac/README.md) for details.
 
 

@@ -1,0 +1,264 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:PortKnocker"
+        x:Class="PortKnocker.MainWindow"
+        Title="PortKnocker by manuelmode"
+        Icon="/Assets/icon.png"
+        Width="1180" Height="820"
+        MinWidth="680" MinHeight="500"
+        WindowStartupLocation="CenterScreen"
+        FontSize="13"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        Background="{DynamicResource WindowBackgroundBrush}">
+
+    <!--
+        Same layout as the Windows version:
+        ┌────────────┬─┬──────────────────────────────────────────┐
+        │ Saved      │ │ Destination card │ Auto-knock card       │  ← side by side when wide,
+        │ destinat.  │↔│                  │                       │    stacked when narrow (code-behind)
+        ├────────────┴─┴──────────────────────────────────────────┤
+        │                         ↕                               │
+        │ Activity log                                            │
+        └─────────────────────────────────────────────────────────┘
+    -->
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="3*" MinHeight="220"/>
+            <RowDefinition Height="12"/>
+            <RowDefinition Height="*" MinHeight="90"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="180" MaxWidth="340"/>
+            <ColumnDefinition Width="12"/>
+            <ColumnDefinition Width="3*" MinWidth="400"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ============ Saved destinations (sidebar) ============ -->
+        <Border Classes="card" Padding="8,14,8,8">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="10,0,6,10">
+                    <Border DockPanel.Dock="Right" Classes="pill" Padding="7,1">
+                        <TextBlock x:Name="ProfilesCount" Text="0" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </Border>
+                    <TextBlock Text="Saved destinations" Classes="cardTitle" VerticalAlignment="Center"/>
+                </DockPanel>
+
+                <Grid>
+                    <ListBox x:Name="ProfilesList">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="local:KnockProfile">
+                                <StackPanel ToolTip.Tip="{Binding Name}">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding IpAddress}" Classes="secondary" Margin="0,1,0,0"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBlock x:Name="ProfilesEmpty" Classes="hint" Margin="10,4"
+                               Text="No saved destinations yet. Fill in the form and click Save."/>
+                </Grid>
+            </DockPanel>
+        </Border>
+
+        <GridSplitter Grid.Column="1" ResizeDirection="Columns"/>
+
+        <!-- ============ Main content (scrolls when the window is short) ============ -->
+        <ScrollViewer x:Name="ContentScroll" Grid.Column="2"
+                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid x:Name="ContentGrid" ColumnDefinitions="*,12,*" RowDefinitions="Auto,Auto">
+
+                <!-- ============ Destination card ============ -->
+                <Border x:Name="KnockCard" Classes="card" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="Destination" Classes="cardTitle"/>
+                        <TextBlock Text="The router to knock and the port sequence it expects."
+                                   Classes="hint" Margin="0,2,0,0"/>
+
+                        <Grid Margin="0,14,0,0" ColumnDefinitions="*,12,*">
+                            <StackPanel>
+                                <TextBlock Text="Name" Classes="label"/>
+                                <TextBox x:Name="TxtName" Watermark="e.g. Home router"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="IP address or hostname" Classes="label"/>
+                                <TextBox x:Name="TxtIp" Watermark="e.g. 203.0.113.10"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Classes="divider"/>
+
+                        <TextBlock Text="Knock sequence" Classes="sectionTitle"/>
+                        <TextBlock Text="Up to 4 steps, sent in order. Leave a port empty to skip that step."
+                                   Classes="hint" Margin="0,2,0,0"/>
+
+                        <!-- 2 columns normally, 4 in one row when the card is wide (set in code-behind).
+                             Each step has a 16/8 right/bottom gap; the negative margin cancels it at the edges. -->
+                        <UniformGrid x:Name="StepsGrid" Columns="2" Margin="0,12,-16,-8">
+                            <Grid Margin="0,0,16,8" ColumnDefinitions="Auto,*,Auto">
+                                <Border Classes="stepBadge"><TextBlock Text="1"/></Border>
+                                <TextBox x:Name="Port1" Grid.Column="1" Margin="8,0,6,0" Watermark="Port"/>
+                                <ComboBox x:Name="Proto1" Grid.Column="2" Width="84" SelectedIndex="0">
+                                    <ComboBoxItem Content="TCP"/>
+                                    <ComboBoxItem Content="UDP"/>
+                                </ComboBox>
+                            </Grid>
+                            <Grid Margin="0,0,16,8" ColumnDefinitions="Auto,*,Auto">
+                                <Border Classes="stepBadge"><TextBlock Text="2"/></Border>
+                                <TextBox x:Name="Port2" Grid.Column="1" Margin="8,0,6,0" Watermark="Port"/>
+                                <ComboBox x:Name="Proto2" Grid.Column="2" Width="84" SelectedIndex="0">
+                                    <ComboBoxItem Content="TCP"/>
+                                    <ComboBoxItem Content="UDP"/>
+                                </ComboBox>
+                            </Grid>
+                            <Grid Margin="0,0,16,8" ColumnDefinitions="Auto,*,Auto">
+                                <Border Classes="stepBadge"><TextBlock Text="3"/></Border>
+                                <TextBox x:Name="Port3" Grid.Column="1" Margin="8,0,6,0" Watermark="Port"/>
+                                <ComboBox x:Name="Proto3" Grid.Column="2" Width="84" SelectedIndex="0">
+                                    <ComboBoxItem Content="TCP"/>
+                                    <ComboBoxItem Content="UDP"/>
+                                </ComboBox>
+                            </Grid>
+                            <Grid Margin="0,0,16,8" ColumnDefinitions="Auto,*,Auto">
+                                <Border Classes="stepBadge"><TextBlock Text="4"/></Border>
+                                <TextBox x:Name="Port4" Grid.Column="1" Margin="8,0,6,0" Watermark="Port"/>
+                                <ComboBox x:Name="Proto4" Grid.Column="2" Width="84" SelectedIndex="0">
+                                    <ComboBoxItem Content="TCP"/>
+                                    <ComboBoxItem Content="UDP"/>
+                                </ComboBox>
+                            </Grid>
+                        </UniformGrid>
+
+                        <!-- Timing -->
+                        <Grid Margin="0,14,0,0" ColumnDefinitions="*,16,*">
+                            <StackPanel>
+                                <TextBlock Text="Delay between steps (ms)" Classes="label"/>
+                                <TextBox x:Name="TxtDelay" Text="200"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="TCP timeout (ms)" Classes="label"/>
+                                <TextBox x:Name="TxtTcpTimeout" Text="400"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Classes="divider"/>
+
+                        <!-- Actions -->
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                            <Button x:Name="BtnDelete" Classes="danger" Content="Delete"
+                                    ToolTip.Tip="Delete the selected saved destination" Click="BtnDelete_Click"/>
+                            <Button x:Name="BtnSave" Grid.Column="2" Margin="8,0,0,0" Content="Save / Update"
+                                    ToolTip.Tip="Save this destination (updates it if the name already exists)" Click="BtnSave_Click"/>
+                            <Button x:Name="BtnKnock" Grid.Column="3" Classes="accent" Content="Knock"
+                                    MinWidth="110" Margin="8,0,0,0"
+                                    ToolTip.Tip="Send the knock sequence now" Click="BtnKnock_Click"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- ============ Auto-knock card ============ -->
+                <Border x:Name="AutoKnockCard" Grid.Column="2" Classes="card" VerticalAlignment="Top">
+                    <StackPanel>
+                        <DockPanel>
+                            <!-- Colors for on/off come from the monitorBadge styles in Theme.axaml -->
+                            <Border x:Name="MonitorBadge" DockPanel.Dock="Right" Classes="pill monitorBadge" Padding="8,2,10,2">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse x:Name="MonitorDot" Width="8" Height="8" Margin="0,0,6,0"
+                                             VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="MonitorStatusText" Text="Off" FontSize="12" FontWeight="SemiBold"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Text="Auto-knock" Classes="cardTitle" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock Text="Watches for outgoing connections to these ports and runs the matching knock automatically."
+                                   Classes="hint" Margin="0,2,0,0"/>
+
+                        <TextBlock Text="Watch ports (comma-separated)" Classes="label" Margin="0,14,0,5"/>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBox x:Name="TxtWatchPorts" Text="58291,8291"/>
+                            <Button x:Name="BtnToggleMonitor" Grid.Column="1" Content="Enable" MinWidth="92"
+                                    Margin="8,0,0,0" Click="BtnToggleMonitor_Click"/>
+                        </Grid>
+
+                        <Border Classes="divider"/>
+
+                        <TextBlock Text="Rules" Classes="sectionTitle"/>
+                        <TextBlock Text="Pick which saved destination to use for a detected connection. Exact IP rules are checked first, then CIDR, then Any IP."
+                                   Classes="hint" Margin="0,2,0,0"/>
+
+                        <Grid Margin="0,12,0,0" ColumnDefinitions="*,12,*" RowDefinitions="Auto,12,Auto,12,Auto">
+                            <StackPanel>
+                                <TextBlock Text="Rule name" Classes="label"/>
+                                <TextBox x:Name="MapName"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Match" Classes="label"/>
+                                <ComboBox x:Name="MapType" SelectedIndex="0">
+                                    <ComboBoxItem Content="Any IP" Tag="AnyIp"/>
+                                    <ComboBoxItem Content="Exact IP or host" Tag="ExactIp"/>
+                                    <ComboBoxItem Content="CIDR range" Tag="Cidr"/>
+                                </ComboBox>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="2">
+                                <TextBlock Text="Pattern" Classes="label"/>
+                                <TextBox x:Name="MapPattern" Watermark="IP, host or CIDR"
+                                         ToolTip.Tip="IP, Hostname, or CIDR (e.g. 192.168.1.0/24)"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="2" Grid.Column="2">
+                                <TextBlock Text="Ports (optional)" Classes="label"/>
+                                <TextBox x:Name="MapPorts" Watermark="Empty = all ports"
+                                         ToolTip.Tip="Comma-separated. Empty = all ports"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="4" Grid.ColumnSpan="3">
+                                <TextBlock Text="Use destination" Classes="label"/>
+                                <Grid ColumnDefinitions="*,Auto,Auto">
+                                    <ComboBox x:Name="MapProfile"/>
+                                    <Button Grid.Column="1" Content="Delete" Classes="danger" Margin="8,0,0,0"
+                                            ToolTip.Tip="Delete the rule with this name" Click="BtnMapDelete_Click"/>
+                                    <Button x:Name="BtnMapAddUpdate" Grid.Column="2" Content="Add / Update" Margin="8,0,0,0"
+                                            Click="BtnMapAddUpdate_Click"/>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Classes="listFrame" Margin="0,14,0,0" MinHeight="52">
+                            <Grid>
+                                <ListBox x:Name="MappingsList" SelectionChanged="MappingsList_SelectionChanged"
+                                         ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="local:MappingRow">
+                                            <StackPanel ToolTip.Tip="{Binding Details}">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Details}" Classes="secondary" Margin="0,1,0,0"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock x:Name="MappingsEmpty" Text="No rules yet." Classes="hint"
+                                           Margin="10,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </ScrollViewer>
+
+        <GridSplitter Grid.Row="1" Grid.ColumnSpan="3" ResizeDirection="Rows"/>
+
+        <!-- ============ Activity log ============ -->
+        <Border Grid.Row="2" Grid.ColumnSpan="3" Classes="card" Padding="16,10,16,14">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Button x:Name="BtnOpenLog" DockPanel.Dock="Right" Classes="subtle" Content="Open log file"
+                            ToolTip.Tip="Open the full log file" Click="BtnOpenLog_Click"/>
+                    <TextBlock Text="Activity log" Classes="sectionTitle" VerticalAlignment="Center"/>
+                </DockPanel>
+                <TextBox x:Name="TxtLog" Classes="log"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

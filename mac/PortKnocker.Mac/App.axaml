@@ -1,0 +1,11 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PortKnocker.App"
+             Name="PortKnocker"
+             RequestedThemeVariant="Default">
+    <!-- RequestedThemeVariant="Default" follows the macOS light / dark setting. -->
+    <Application.Styles>
+        <FluentTheme />
+        <StyleInclude Source="avares://PortKnocker/Theme.axaml" />
+    </Application.Styles>
+</Application>
